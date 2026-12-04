@@ -19,7 +19,8 @@
 #   grub_cfg_size_bytes          file size
 #   grub_cfg_mtime_seconds       mtime, unix seconds
 #   grub_cfg_sha256_match        1 = matches baseline, 0 = differs, -1 = no baseline
-#   grub_cfg_scrape_skipped      1 = lock busy, metrics not refreshed this run
+#   grub_cfg_scrape_skipped      1 = lock busy, read skipped (written to
+#                                <out>.skip.prom; main metrics left untouched)
 set -Eeuo pipefail
 
 GRUB_CFG="${GRUB_CFG:-/boot/grub/grub.cfg}"
@@ -48,14 +49,17 @@ done
 
 # Shared lock: many collectors may run together, but none may run during a
 # boot-next wrapper's exclusive section.
+SKIP_OUT="${OUT%.prom}.skip.prom"
 exec 8>"$LOCK" 2>/dev/null || die 2 "cannot open lock $LOCK"
 if ! flock -s -w "$LOCK_WAIT" 8; then
-  # Do not read while a writer holds the lock. Emit only the skip marker and
-  # leave the previous metrics in place (node_exporter keeps the last file).
-  tmp="$(mktemp "${OUT}.XXXXXX")"
-  printf '%s_scrape_skipped 1\n' "$PREFIX" > "$tmp"
-  mv "$tmp" "$OUT"
-  log "lock busy; write skipped"
+  # Do not read while a writer holds the lock. Touch ONLY a separate skip
+  # file: the last good metric set stays in $OUT, so alerts keep their values.
+  tmp="$(mktemp "${SKIP_OUT}.XXXXXX")"
+  printf '# HELP %s_scrape_skipped read skipped because a writer held the lock\n' "$PREFIX" > "$tmp"
+  printf '# TYPE %s_scrape_skipped gauge\n' "$PREFIX" >> "$tmp"
+  printf '%s_scrape_skipped 1\n' "$PREFIX" >> "$tmp"
+  mv "$tmp" "$SKIP_OUT"
+  log "lock busy; read skipped, previous metrics left in place"
   exit 0
 fi
 
@@ -96,8 +100,12 @@ tmp="$(mktemp "${OUT}.XXXXXX")"
   printf '# HELP %s_sha256_match baseline comparison: 1 match, 0 differ, -1 no baseline\n' "$PREFIX"
   printf '# TYPE %s_sha256_match gauge\n' "$PREFIX"
   printf '%s_sha256_match %s\n' "$PREFIX" "$match"
-  printf '# HELP %s_scrape_skipped read skipped because a writer held the lock\n' "$PREFIX"
-  printf '# TYPE %s_scrape_skipped gauge\n' "$PREFIX"
-  printf '%s_scrape_skipped 0\n' "$PREFIX"
 } > "$tmp"
 mv "$tmp" "$OUT"
+
+# Clear a stale skip marker from a previous locked run.
+tmp2="$(mktemp "${SKIP_OUT}.XXXXXX")"
+printf '# HELP %s_scrape_skipped read skipped because a writer held the lock\n' "$PREFIX" > "$tmp2"
+printf '# TYPE %s_scrape_skipped gauge\n' "$PREFIX" >> "$tmp2"
+printf '%s_scrape_skipped 0\n' "$PREFIX" >> "$tmp2"
+mv "$tmp2" "$SKIP_OUT"

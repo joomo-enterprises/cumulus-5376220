@@ -8,19 +8,19 @@ grub_cfg_menuentry_count 2
 grub_cfg_size_bytes 2417
 grub_cfg_mtime_seconds 1796342400
 grub_cfg_sha256_match 1
-grub_cfg_scrape_skipped 0
 
 # After a verified boot-next (pending slot changed, file still valid):
 # grub_cfg_parse_ok 1
 # grub_cfg_menuentry_count 2
 # grub_cfg_sha256_match 0
-# grub_cfg_scrape_skipped 0
 
 # The #5376220 signature (truncated write):
 # grub_cfg_parse_ok 0
 # grub_cfg_menuentry_count 0
 # grub_cfg_sha256_match 0
-# grub_cfg_scrape_skipped 0
 
-# During a writer's exclusive lock (reader skipped, previous metrics kept):
-# grub_cfg_scrape_skipped 1
+# Separate file grub_cfg.skip.prom (never mixed into grub_cfg.prom):
+#   0 = last read was unlocked (normal)
+#   1 = read skipped because boot-next-safe.sh held the exclusive lock
+# The main grub_cfg.prom is left untouched when a read is skipped, so the
+# last good values keep feeding the parse/hash alerts.
