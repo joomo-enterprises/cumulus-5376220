@@ -1,0 +1,89 @@
+# Prometheus rules for grub.cfg integrity — Cumulus #5376220
+#
+# Requires bin/grub-cfg-collector.sh writing to the node_exporter textfile
+# directory (default /var/lib/prometheus/node-exporter/grub_cfg.prom).
+#
+# These rules detect the CORRUPTION, not the race. The race is prevented by
+# serialising the reader (config/inventory-read-serialization.md).
+groups:
+  - name: grub-cfg-integrity
+    interval: 30s
+    rules:
+      - alert: GrubCfgDoesNotParse
+        expr: grub_cfg_present == 1 and grub_cfg_parse_ok == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: bootloader
+        annotations:
+          summary: "grub.cfg on {{ $labels.instance }} does not parse"
+          description: >-
+            grub-script-check rejects /boot/grub/grub.cfg. The switch will stop
+            at the grub> prompt at the next reboot. Do NOT reboot. Restore a
+            known-good copy (grub-cfg-baseline.sh --restore) and verify before
+            any reboot. Suspected Cumulus issue #5376220.
+
+      - alert: GrubCfgMissing
+        expr: grub_cfg_present == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: bootloader
+        annotations:
+          summary: "grub.cfg missing on {{ $labels.instance }}"
+          description: >-
+            /boot/grub/grub.cfg is absent or unreadable. The next boot has no
+            configuration. Investigate before any reboot.
+
+      - alert: GrubCfgChangedWithoutBaselineMatch
+        expr: grub_cfg_present == 1 and grub_cfg_sha256_match == 0
+        for: 10m
+        labels:
+          severity: warning
+          component: bootloader
+        annotations:
+          summary: "grub.cfg differs from baseline on {{ $labels.instance }}"
+          description: >-
+            The file hash no longer matches /var/lib/owlman-grub/baseline.sha256.
+            Expected after a verified boot-next; unexpected otherwise. Check the
+            change record and the archive copies before rebooting.
+
+      - alert: GrubCfgMenuentryCountDrop
+        expr: grub_cfg_menuentry_count < 2
+        for: 5m
+        labels:
+          severity: warning
+          component: bootloader
+        annotations:
+          summary: "grub.cfg has fewer than two boot entries on {{ $labels.instance }}"
+          description: >-
+            A Cumulus switch normally carries one menuentry per installed image.
+            A drop to one (or zero) after an image operation is the signature of
+            a truncated write. Verify with grub-script-check before rebooting.
+
+      - alert: GrubCfgCollectorStale
+        expr: time() - grub_cfg_mtime_seconds > 86400
+        for: 30m
+        labels:
+          severity: warning
+          component: bootloader
+        annotations:
+          summary: "grub.cfg has not changed in over a day on {{ $labels.instance }}"
+          description: >-
+            Informational: a very old mtime is normal on a stable switch. Pair
+            this with the collector's own freshness (scrape_skipped) rather than
+            treating age alone as a fault. Adjust the threshold to your change
+            cadence.
+
+      - alert: NodeExporterDownDuringImageWindow
+        expr: up{job=~".*node.*"} == 0
+        for: 15m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "node_exporter is down on {{ $labels.instance }}"
+          description: >-
+            Expected if the exporter was deliberately stopped for a boot-next
+            window. Unexpected otherwise; do not reboot a switch whose exporter
+            state you cannot explain.

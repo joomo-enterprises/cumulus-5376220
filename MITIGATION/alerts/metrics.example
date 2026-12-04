@@ -1,0 +1,26 @@
+# Example textfile-collector output for grub_cfg.prom
+# Produced by bin/grub-cfg-collector.sh. Numbers are illustrative only.
+#
+# Healthy switch, baseline matches:
+grub_cfg_parse_ok 1
+grub_cfg_present 1
+grub_cfg_menuentry_count 2
+grub_cfg_size_bytes 2417
+grub_cfg_mtime_seconds 1796342400
+grub_cfg_sha256_match 1
+grub_cfg_scrape_skipped 0
+
+# After a verified boot-next (pending slot changed, file still valid):
+# grub_cfg_parse_ok 1
+# grub_cfg_menuentry_count 2
+# grub_cfg_sha256_match 0
+# grub_cfg_scrape_skipped 0
+
+# The #5376220 signature (truncated write):
+# grub_cfg_parse_ok 0
+# grub_cfg_menuentry_count 0
+# grub_cfg_sha256_match 0
+# grub_cfg_scrape_skipped 0
+
+# During a writer's exclusive lock (reader skipped, previous metrics kept):
+# grub_cfg_scrape_skipped 1
