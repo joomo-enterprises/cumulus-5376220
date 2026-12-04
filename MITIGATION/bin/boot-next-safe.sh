@@ -180,9 +180,15 @@ install -d -m 0755 "$STORE/prechange"
 cp -a "$GRUB_CFG" "$STORE/prechange/grub.cfg.$(date -u +%Y%m%dT%H%M%SZ)"
 
 # ---------------------------------------------------------------- 3. run
-log "running: nv action boot-next system image $IMAGE"
+if [ "$IMAGE" = "rollback" ]; then
+  # NVIDIA syntax: nv action boot-next system image <partition-id> rollback
+  NV_ARGS=(boot-next system image other rollback)
+else
+  NV_ARGS=(boot-next system image "$IMAGE")
+fi
+log "running: nv action ${NV_ARGS[*]}"
 set +e
-timeout "$ACTION_TIMEOUT" nv action boot-next system image "$IMAGE"
+timeout "$ACTION_TIMEOUT" nv action "${NV_ARGS[@]}"
 RC=$?
 set -e
 if [ "$RC" -ne 0 ]; then

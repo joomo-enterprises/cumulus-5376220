@@ -175,12 +175,14 @@ onto a broken config is a dispatch.
 
 ## Rollback
 
-Before a reboot, selecting the previous image is another `boot-next`:
+Before a reboot, selecting the previous image is another `boot-next` with the
+`rollback` keyword after the partition id:
 
 ```sh
-sudo nv action boot-next system image rollback
+sudo nv action boot-next system image other rollback
 ```
 
-Run it through the same quiesce/verify sequence. After a failed boot, rollback
-is not available — the selector is the broken file. That is what
-`config/console-recovery.md` is for.
+The partition id is the one you are rolling back *from* (`other` means the
+partition that is not running). Run it through the same quiesce/verify
+sequence. After a failed boot, rollback is not available — the selector is the
+broken file. That is what `config/console-recovery.md` is for.

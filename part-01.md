@@ -36,7 +36,8 @@ nv action boot-next system image other
 That command is supposed to be the safe half of an upgrade. It does not install
 anything and it does not reboot anything; it edits the bootloader configuration
 so that the next boot picks the other partition. On a healthy switch it is
-reversible: the same action with `rollback` selects the previous image again.
+reversible: `nv action boot-next system image other rollback` selects the
+previous image again.
 
 Issue #5376220 is what happens when that edit collides with a reader.
 
